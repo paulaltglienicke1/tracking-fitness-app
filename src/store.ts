@@ -51,7 +51,11 @@ export function get<T>(key: string): T {
 export function save(key: string) {
   emit();
   clearTimeout(timers[key]);
-  timers[key] = setTimeout(() => { AsyncStorage.setItem(P + key, JSON.stringify(db[key])).catch(() => {}); }, 250);
+  timers[key] = setTimeout(() => {
+    // Leere Tage nicht auf dem Handy ablegen (und alte leere Einträge entfernen)
+    if (key.startsWith('day-') && isEmptyDay(db[key])) { AsyncStorage.removeItem(P + key).catch(() => {}); return; }
+    AsyncStorage.setItem(P + key, JSON.stringify(db[key])).catch(() => {});
+  }, 250);
 }
 export const profile = () => get<Profile>('profile');
 export const foods = () => get<Foods>('foods');
@@ -61,6 +65,10 @@ export const wlog = () => get<Log>('log');
 export const day = (d: string) => get<Day>('day-' + d);
 export const saveDay = (d: string) => save('day-' + d);
 
+/** Ein Tag ohne Schritte, Essen, Training und Aktivitäten. */
+export const isEmptyDay = (d: Partial<Day> | undefined) =>
+  !d || (!d.steps && !(d.meals || []).length && !(d.workout || []).length && !(d.acts || []).length && !d.done);
+
 export async function exportAll(): Promise<string> {
   const out: Record<string, any> = {};
   try {
@@ -68,6 +76,8 @@ export async function exportAll(): Promise<string> {
     for (const k of keys) { const v = await AsyncStorage.getItem(k); if (v) out[k.slice(P.length)] = JSON.parse(v); }
   } catch {}
   Object.keys(db).forEach((k) => { if (loaded.has(k)) out[k] = db[k]; });
+  // Tage, die nur angesehen, aber nie befüllt wurden, nicht mitsichern
+  Object.keys(out).forEach((k) => { if (k.startsWith('day-') && isEmptyDay(out[k])) delete out[k]; });
   return JSON.stringify(out);
 }
 export async function importAll(text: string): Promise<number> {

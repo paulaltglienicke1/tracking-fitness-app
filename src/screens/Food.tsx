@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { amountLabel, dayBurn, etot, macroLine, n1, num, r0, round1, shortDate, sum, targets, uid } from '../calc';
 import { SLOTS, slotName, STD } from '../data';
 import { FOOD_DB, normSearch } from '../foodsdb';
-import { offSearch, OffFood } from '../off';
+import { cachedOff, loadOffCache, offSearch, OffFood } from '../off';
 import { Scanner } from '../Scanner';
 import { day, foods, profile, save, saveDay } from '../store';
 import { useT } from '../theme';
@@ -169,14 +169,35 @@ function AddList(props: {
     return { f, key: rank * 1000 + (n.includes(', roh') ? 0 : 100) + Math.min(99, n.length) };
   }).sort((x, y) => x.key - y.key).map((x) => x.f);
   const db = dbAll.slice(0, 40);
+  // Online schon gefundene Produkte (Zwischenspeicher), ohne die, die bei "Meine Mahlzeiten" schon stehen
+  const mineNames = new Set(mine.map((f) => normSearch(f.name)));
+  const cached = ql.length < 2 ? [] : cachedOff((n) => normSearch(n).includes(ql)).filter((f) => !mineNames.has(normSearch(f.name))).slice(0, 15);
   const pick = (food: Pickable) => go({ t: 'pick', to, food });
   const tot = sum(basket);
   const meal = !to.slot;
+  const [, setCacheReady] = useState(0);
+  useEffect(() => { loadOffCache().then(() => setCacheReady(1)); }, []);
+  // Online-Suche startet von selbst, sobald man kurz aufhört zu tippen. Weitertippen bricht die alte Suche ab.
+  const ctl = useRef<AbortController | null>(null);
   async function search() {
-    if (ql.length < 2) return;
+    const term = q.trim();
+    if (normSearch(term).length < 3) return;
+    ctl.current?.abort();
+    const c = new AbortController(); ctl.current = c;
     setState('load'); setOnline(null);
-    try { setOnline(await offSearch(q.trim())); setState(''); } catch { setState('err'); }
+    try {
+      const res = await offSearch(term, c.signal);
+      if (c.signal.aborted) return;
+      const cachedNames = new Set(cached.map((f) => normSearch(f.name)));
+      setOnline(res.filter((f) => !mineNames.has(normSearch(f.name)) && !cachedNames.has(normSearch(f.name)))); setState('');
+    } catch { if (!c.signal.aborted) setState('err'); }
   }
+  useEffect(() => {
+    if (ql.length < 3) { ctl.current?.abort(); return; }
+    const h = setTimeout(search, 700);
+    return () => clearTimeout(h);
+  }, [ql]);
+  useEffect(() => () => ctl.current?.abort(), []);
   return (
     <>
       {(basket.length > 0 || meal) && (
@@ -197,18 +218,20 @@ function AddList(props: {
           {onDelete && <Btn kind="danger" title="Mahlzeit löschen" onPress={onDelete} />}
         </View>
       )}
-      <Input accessibilityLabel="Lebensmittel suchen" value={q} onChangeText={(v) => { setQ(v); setOnline(null); setState(''); }} placeholder="Produkt suchen" returnKeyType="search" onSubmitEditing={search} autoCorrect={false} />
+      <Input accessibilityLabel="Lebensmittel suchen" value={q} onChangeText={(v) => { setQ(v); setOnline(null); setState(''); }} placeholder="Produkt suchen" returnKeyType="search" onSubmitEditing={() => { search(); }} autoCorrect={false} />
       <Row>
         <Btn flex title="Barcode scannen" onPress={() => go({ t: 'scan', to })} />
-        <Btn flex title="Online suchen" disabled={ql.length < 2} onPress={search} />
+        {state === 'err' && <Btn flex title="Nochmal online suchen" onPress={search} />}
       </Row>
       <Btn title="Neu eingeben (Werte von der Packung)" onPress={() => go({ t: 'form', to })} />
-      {state === 'load' && <Txt muted>Suche bei Open Food Facts läuft …</Txt>}
-      {state === 'err' && <Txt color={t.warn}>Open Food Facts ist gerade nicht erreichbar. Prüf deine Internetverbindung und versuch es noch einmal.</Txt>}
-      {online && (online.length ? (
-        <View><Txt small muted bold>Open Food Facts (ODbL)</Txt>{online.map((f, i) => <FoodRow key={i} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>
-      ) : <Txt muted>Kein Produkt mit Nährwerten gefunden. Versuch es mit Marke und Produktname oder scanne den Barcode.</Txt>)}
       {mine.length > 0 && <View><Txt small muted bold>Meine Mahlzeiten</Txt>{mine.map((f, i) => <FoodRow key={f.id} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>}
+      {cached.length > 0 && <View><Txt small muted bold>Schon mal gefunden (Open Food Facts)</Txt>{cached.map((f, i) => <FoodRow key={(f.code || f.name) + i} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>}
+      {state === 'load' && <Txt small muted>Suche auch online bei Open Food Facts …</Txt>}
+      {state === 'err' && <Txt small color={t.warn}>Online-Suche gerade nicht erreichbar. Die Treffer auf dem Handy siehst du trotzdem.</Txt>}
+      {online && online.length > 0 && (
+        <View><Txt small muted bold>Online: Open Food Facts (ODbL)</Txt>{online.slice(0, 8).map((f, i) => <FoodRow key={(f.code || f.name) + i} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>
+      )}
+      {online && !online.length && !cached.length && <Txt small muted>Online kein weiteres Produkt mit Nährwerten gefunden. Versuch Marke und Produktname oder scanne den Barcode.</Txt>}
       {std.length > 0 && <View><Txt small muted bold>Grundnahrungsmittel (Richtwerte)</Txt>{std.map((f, i) => <FoodRow key={f.name} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>}
       {db.length > 0 && (
         <View>
@@ -218,7 +241,7 @@ function AddList(props: {
         </View>
       )}
       {ql.length < 2 && <Txt small muted>Tipp einen Suchbegriff ein, zum Beispiel Kiwi oder Zwiebel. Dann werden über 1.000 weitere Lebensmittel durchsucht.</Txt>}
-      {!mine.length && !std.length && !db.length && ql.length >= 2 && !online && state === '' && <Txt muted>Nichts gefunden. Such online oder gib die Werte von der Packung selbst ein.</Txt>}
+      {!mine.length && !cached.length && !std.length && !db.length && ql.length >= 2 && !online && state === '' && <Txt muted>Nichts gefunden. Scanne den Barcode oder gib die Werte von der Packung selbst ein.</Txt>}
       <Btn kind="ghost" title="Schließen" onPress={close} />
     </>
   );

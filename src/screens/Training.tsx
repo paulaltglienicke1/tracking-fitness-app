@@ -234,6 +234,16 @@ function Finish({ cur, nsets, vol, close }: { cur: string; nsets: number; vol: n
   );
 }
 
+type ActPreset = { name: string; met: number; min: number };
+/** MET-Richtwerte nach dem Compendium of Physical Activities, für ein ganzes Training inklusive Pausen. */
+const ACT_PRESETS: ActPreset[] = [
+  { name: 'Kickboxen', met: 7.5, min: 90 },
+  { name: 'Laufen', met: 9, min: 30 },
+  { name: 'Radfahren', met: 6.5, min: 45 },
+  { name: 'Schwimmen', met: 7, min: 45 },
+  { name: 'Spazieren', met: 3.5, min: 60 },
+];
+
 function ActForm({ cur, id, close }: { cur: string; id?: string; close: () => void }) {
   const d = day(cur);
   const ed = (d.acts || []).find((x) => x.id === id);
@@ -241,14 +251,23 @@ function ActForm({ cur, id, close }: { cur: string; id?: string; close: () => vo
   const [min, setMin] = useState(ed?.min ? String(ed.min) : '');
   const [kcal, setKcal] = useState(ed ? String(ed.kcal) : '');
   const [err, setErr] = useState('');
+  // Vorlage gewählt: Kalorien rechnen sich aus Dauer und Körpergewicht, bis man sie selbst ändert
+  const [met, setMet] = useState<number | null>(null);
+  const calc = (m: string, mt: number) => String(r0(trainKcal(profile(), num(m), mt)));
+  const usePreset = (x: ActPreset) => { const m = min || String(x.min); setName(x.name); setMin(m); setMet(x.met); setKcal(calc(m, x.met)); };
   return (
     <>
-      <Field label="Was hast du gemacht?" value={name} onChangeText={setName} placeholder="z. B. Kickboxen" autoCorrect={false} />
+      {!ed && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {ACT_PRESETS.map((x) => <Btn key={x.name} small kind={name === x.name ? 'pri' : undefined} title={x.name} onPress={() => usePreset(x)} />)}
+        </View>
+      )}
+      <Field label="Was hast du gemacht?" value={name} onChangeText={(v) => { setName(v); setMet(null); }} placeholder="z. B. Kickboxen" autoCorrect={false} />
       <Row>
-        <Field flex label="Dauer in Minuten" keyboardType="number-pad" value={min} onChangeText={setMin} placeholder="60" />
-        <Field flex label="Verbrannte kcal (geschätzt)" keyboardType="number-pad" value={kcal} onChangeText={setKcal} placeholder="500" />
+        <Field flex label="Dauer in Minuten" keyboardType="number-pad" value={min} onChangeText={(v) => { setMin(v); if (met) setKcal(calc(v, met)); }} placeholder="60" />
+        <Field flex label="Verbrannte kcal (geschätzt)" keyboardType="number-pad" value={kcal} onChangeText={(v) => { setKcal(v); setMet(null); }} placeholder="500" />
       </Row>
-      <Txt small muted>Die Kalorien kommen zu deinem Tagesziel dazu. Die Dauer ist freiwillig.</Txt>
+      <Txt small muted>Die Kalorien kommen zu deinem Tagesziel dazu. Bei den Vorlagen rechnet die App den Mehrverbrauch aus Dauer und deinem Gewicht (MET-Werte, ohne Ruheverbrauch). Du kannst den Wert jederzeit überschreiben.</Txt>
       <ErrText text={err} />
       <Row>
         {ed && <Btn kind="danger" title="Löschen" onPress={() => { d.acts = (d.acts || []).filter((x) => x.id !== ed.id); saveDay(cur); close(); }} />}

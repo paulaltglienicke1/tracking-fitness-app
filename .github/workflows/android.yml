@@ -1,0 +1,45 @@
+# Baut die Android-App (APK) bei Expo. Start: im Reiter "Actions" auf "Run workflow" klicken
+# oder einen Tag wie v1.1 hochladen. Die fertige APK liegt danach auf expo.dev unter Builds.
+# Voraussetzung: Repository-Secret EXPO_TOKEN (expo.dev > Account settings > Access tokens).
+name: Android-App bauen
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      # Nur beim ersten Mal: Expo-Projekt anlegen und die Projekt-ID in app.json zurückschreiben
+      - name: Expo-Projekt verknüpfen
+        run: |
+          if ! grep -q '"projectId"' app.json; then
+            eas init --non-interactive --force
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add app.json
+            git commit -m "Expo-Projekt verknüpft (projectId)"
+            git push origin HEAD:main
+          fi
+
+      - name: APK bauen
+        run: eas build --platform android --profile preview --non-interactive --no-wait
