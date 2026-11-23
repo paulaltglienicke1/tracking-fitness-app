@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Share, View } from 'react-native';
-import { num, r0, stepKcal, targets } from '../calc';
+import { num, r0, shortDate, stepKcal, targets } from '../calc';
+import { backupInfo, backupNow, backupSupported, chooseBackupFolder, restoreLatest } from '../backup';
 import { exportAll, importAll, profile, save } from '../store';
 import { useT } from '../theme';
 import { Profile as P } from '../types';
@@ -42,6 +43,7 @@ function ProfileData() {
         </Row>
         <Choice label="Alltag ohne Sport und Schritte" value={p.activity} onChange={(v) => set('activity', v)} options={[[1.2, 'Sitzend, z. B. Büro'], [1.35, 'Viel auf den Beinen'], [1.5, 'Körperliche Arbeit']]} />
         <Choice label="Ziel" value={p.goal} onChange={(v) => set('goal', v)} options={[['lose', 'Abnehmen'], ['hold', 'Halten'], ['gain', 'Zunehmen']]} />
+        <Choice label="Eiweiß pro kg Körpergewicht" value={p.protKg || 2} onChange={(v) => set('protKg', v)} options={[[1.6, '1,6 g'], [1.8, '1,8 g'], [2, '2 g'], [2.2, '2,2 g']]} />
         {p.goal !== 'hold' && <Choice label="Tempo pro Woche" value={p.rate} onChange={(v) => set('rate', v)} options={[[0.25, '0,25 kg'], [0.5, '0,5 kg'], [0.75, '0,75 kg']]} />}
       </Card>
       <Card>
@@ -57,7 +59,9 @@ function ProfileData() {
       </Card>
       <Card>
         <H2>Speicher</H2>
-        <Txt>Deine Einträge liegen nur auf diesem Gerät. Mach ab und zu eine Sicherung, zum Beispiel als Nachricht an dich selbst.</Txt>
+        <Txt>Deine Einträge liegen nur auf diesem Gerät.</Txt>
+        {backupSupported && <AutoBackup />}
+        <Txt small muted>Von Hand: Sicherung als Text teilen, zum Beispiel als Nachricht an dich selbst, und später wieder einfügen.</Txt>
         <Row>
           <Btn flex title="Sicherung teilen" onPress={async () => { try { await Share.share({ message: await exportAll() }); } catch {} }} />
           <Btn flex title="Einspielen" onPress={() => { setMsg(''); setImp(''); }} />
@@ -75,5 +79,30 @@ function ProfileData() {
         </Row>
       </Sheet>
     </>
+  );
+}
+
+/** Automatische Sicherung in einen Ordner auf dem Handy (nur Android). */
+function AutoBackup() {
+  const t = useT();
+  const [info, setInfo] = useState<{ dir?: string; last?: string } | null>(null);
+  const [msg, setMsg] = useState('');
+  const refresh = () => backupInfo().then(setInfo);
+  useEffect(() => { refresh(); }, []);
+  if (!info) return null;
+  const run = async (f: () => Promise<string>) => { setMsg(''); try { setMsg(await f()); } catch { setMsg('Das hat nicht geklappt. Wähl den Ordner bitte noch einmal.'); } refresh(); };
+  return (
+    <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: t.line, paddingTop: 10 }}>
+      <Txt bold>Automatische Sicherung</Txt>
+      {info.dir
+        ? <Txt small muted>Aktiv. Die App sichert beim Öffnen und Schließen in deinen Ordner und behält die letzten 14 Tage.{info.last ? ' Letzte Sicherung: ' + shortDate(info.last) : ''}</Txt>
+        : <Txt small muted>Wähl einmal einen Ordner, zum Beispiel einen neuen Ordner „Fitness-Sicherung“ in „Download“. Die Sicherungen bleiben dort auch, wenn du die App löschst.</Txt>}
+      <Row>
+        <Btn flex small kind={info.dir ? undefined : 'pri'} title={info.dir ? 'Ordner ändern' : 'Ordner wählen'} onPress={() => run(async () => (await chooseBackupFolder()) ? 'Ordner gespeichert, erste Sicherung angelegt.' : '')} />
+        {info.dir && <Btn flex small title="Jetzt sichern" onPress={() => run(async () => 'Gesichert: ' + (await backupNow()))} />}
+      </Row>
+      {info.dir && <Btn small kind="ghost" title="Neueste Sicherung einspielen" onPress={() => run(async () => { const r = await restoreLatest(); return r.n + ' Einträge aus ' + r.file + ' eingespielt.'; })} />}
+      {msg ? <Txt small color={msg.startsWith('Das hat') ? t.warn : t.good}>{msg}</Txt> : null}
+    </View>
   );
 }

@@ -22,6 +22,15 @@ export function Progress() {
   const wPts: Pt[] = dates.map((d) => ({ label: shortDate(d), v: W[d] ?? null }));
   const wVals = wPts.filter((x) => x.v != null) as { label: string; v: number }[];
   const wDiff = wVals.length > 1 ? wVals[wVals.length - 1].v - wVals[0].v : 0;
+  const sign = (x: number) => (x > 0 ? '+' : x < 0 ? '−' : '±') + n1(Math.abs(x));
+  // Wochenschnitt (Mo bis So) der letzten 4 Wochen: Tagesschwankungen durch Wasser und Salz mitteln sich heraus
+  const monday = shiftDay(today, -((new Date().getDay() + 6) % 7));
+  const weeks = [0, 1, 2, 3].map((i) => {
+    const start = shiftDay(monday, -7 * i);
+    const vals = Array.from({ length: 7 }, (_, k) => W[shiftDay(start, k)]).filter((x) => x != null) as number[];
+    return { start, n: vals.length, avg: vals.length ? vals.reduce((a, x) => a + x, 0) / vals.length : null };
+  });
+  const weekRows = weeks.filter((w) => w.avg != null);
 
   // Kalorien und Eiweiß pro Tag (nur Tage mit Einträgen)
   const eaten = dates.map((d) => { const m = day(d).meals; return m.length ? sum(m) : null; });
@@ -43,7 +52,6 @@ export function Progress() {
   });
   const tVals = tPts.filter((x) => x.v != null) as { v: number }[];
   const tDiff = tVals.length > 1 ? tVals[tVals.length - 1].v - tVals[0].v : 0;
-  const sign = (x: number) => (x > 0 ? '+' : x < 0 ? '−' : '±') + n1(Math.abs(x));
 
   return (
     <>
@@ -55,7 +63,25 @@ export function Progress() {
         </Row>
         {wVals.length > 0
           ? <Chart kind="line" data={wPts} fmt={(v) => n1(v) + ' kg'} summary={'Aktuell ' + n1(wVals[wVals.length - 1].v) + ' kg' + (wVals.length > 1 ? ' · ' + sign(wDiff) + ' kg in diesem Zeitraum' : ' · Mit dem zweiten Eintrag entsteht eine Linie')} />
-          : <Txt muted>Trag dein Gewicht ein, am besten ein- bis zweimal pro Woche morgens. Dann siehst du hier den Verlauf.</Txt>}
+          : <Txt muted>Trag dein Gewicht ein, am besten jeden Morgen nach dem Aufstehen. Dann siehst du hier den Verlauf.</Txt>}
+        {weekRows.length > 0 && (
+          <View style={{ gap: 6 }}>
+            <Txt small muted bold>Wochenschnitt</Txt>
+            {weeks.map((w, i) => {
+              if (w.avg == null) return null;
+              const prev = weeks[i + 1]?.avg;
+              const label = i === 0 ? 'Diese Woche' : i === 1 ? 'Letzte Woche' : 'Ab ' + shortDate(w.start);
+              return (
+                <Row key={w.start} between>
+                  <Txt style={{ flex: 1 }}>{label} <Txt small muted>({w.n} {w.n === 1 ? 'Messung' : 'Messungen'})</Txt></Txt>
+                  <Txt bold>{n1(w.avg)} kg</Txt>
+                  <Txt small muted style={{ width: 64, textAlign: 'right' }}>{prev != null ? sign(w.avg - prev) + ' kg' : ''}</Txt>
+                </Row>
+              );
+            })}
+            <Txt small muted>Entscheidend ist die Änderung von Woche zu Woche. Ziel: etwa {p.goal === 'gain' ? '+' : p.goal === 'lose' ? '−' : '±'}{p.goal === 'hold' ? '0' : String(p.rate).replace('.', ',')} kg pro Woche.</Txt>
+          </View>
+        )}
       </Card>
       <Card>
         <H2>Kalorien pro Tag</H2>
@@ -66,7 +92,7 @@ export function Progress() {
       <Card>
         <H2>Eiweiß pro Tag</H2>
         {!loaded ? <Txt muted>Lade Einträge …</Txt> : logged.length
-          ? <Chart kind="bar" data={pPts} goal={r0(tg.p)} fmt={(v) => n1(v) + ' g'} summary={'Durchschnitt ' + n1(avgP) + ' g · Ziel ' + r0(tg.p) + ' g (2 g pro kg)'} />
+          ? <Chart kind="bar" data={pPts} goal={r0(tg.p)} fmt={(v) => n1(v) + ' g'} summary={'Durchschnitt ' + n1(avgP) + ' g · Ziel ' + r0(tg.p) + ' g (' + String(p.protKg || 2).replace('.', ',') + ' g pro kg)'} />
           : <Txt muted>Sobald du Mahlzeiten einträgst, siehst du hier, ob du dein Eiweißziel von {r0(tg.p)} g triffst.</Txt>}
       </Card>
       <Card>

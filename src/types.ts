@@ -1,4 +1,4 @@
-export type Profile = { set: boolean; sex: 'm' | 'w'; age: number; weight: number; height: number; activity: number; goal: 'lose' | 'hold' | 'gain'; rate: number };
+export type Profile = { set: boolean; sex: 'm' | 'w'; age: number; weight: number; height: number; activity: number; goal: 'lose' | 'hold' | 'gain'; rate: number; protKg?: number };
 export type Macro = { k: number; p: number; c: number; f: number };
 export type Portion = { label: string; g: number };
 /** Zutat einer Mahlzeit oder ein Eintrag in der Auswahl. Werte k/p/c/f gelten pro 100 g/ml oder pro Portion. */

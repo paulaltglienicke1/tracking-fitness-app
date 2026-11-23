@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, Text, View } from 'react-native';
+import { autoBackup, backupInfo, backupNow, backupSupported } from './src/backup';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -47,6 +48,15 @@ function Main() {
   const [cur, setCur] = useState(iso(new Date()));
   const [openSlot, setOpenSlot] = useState<string | undefined>();
   useEffect(() => { BASE.forEach((k) => { load(k); }); }, []);
+  // Automatische Sicherung: beim Start einmal am Tag, und jedes Mal, wenn die App in den Hintergrund geht
+  useEffect(() => {
+    if (!backupSupported) return;
+    autoBackup();
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'background') setTimeout(() => { backupInfo().then((s) => { if (s.dir) backupNow().catch(() => {}); }); }, 400);
+    });
+    return () => sub.remove();
+  }, []);
   useEffect(() => { load('day-' + cur); }, [cur]);
   const today = iso(new Date());
   const monday = shiftDay(cur, -((parseIso(cur).getDay() + 6) % 7));

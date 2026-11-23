@@ -35,7 +35,7 @@ export function targets(p: Profile, steps: number, burn = 0) {
   const goalBase = Math.max(1200, base + adj);
   const sk = stepKcal(p, steps);
   const kcal = goalBase + sk + burn;
-  const prot = p.weight * 2; // Richtwert: 2 g Eiweiß pro kg Körpergewicht, unabhängig vom Ziel
+  const prot = p.weight * (p.protKg || 2); // Eiweiß pro kg Körpergewicht, einstellbar, Standard 2 g
   const fat = (kcal * 0.27) / 9;
   const carb = Math.max(0, (kcal - prot * 4 - fat * 9) / 4);
   return { bmr: bmr(p), base, adj, goalBase, floor: base + adj < 1200, sk, tk: burn, kcal, p: prot, c: carb, f: fat };

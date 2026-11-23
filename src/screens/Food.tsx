@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
-import { amountLabel, dayBurn, etot, macroLine, n1, num, r0, round1, shortDate, sum, targets, uid } from '../calc';
+import { amountLabel, dayBurn, etot, macroLine, n1, num, r0, round1, shiftDay, shortDate, sum, targets, uid } from '../calc';
 import { SLOTS, slotName, STD } from '../data';
 import { FOOD_DB, normSearch } from '../foodsdb';
 import { cachedOff, loadOffCache, offSearch, OffFood } from '../off';
 import { Scanner } from '../Scanner';
-import { day, foods, profile, save, saveDay } from '../store';
+import { day, foods, load, profile, ready, save, saveDay } from '../store';
 import { useT } from '../theme';
 import { Entry, Food as FoodT, FoodBase, Part } from '../types';
 import { Bar, Btn, Card, Choice, ErrText, Field, H2, Input, Item, Row, Seg, Sheet, Thumb, Txt } from '../ui';
@@ -42,6 +42,15 @@ export function Food({ cur, openSlot, clearOpenSlot }: { cur: string; openSlot?:
   }, [openSlot]);
 
   const d = day(cur), p = profile(), tg = targets(p, d.steps, dayBurn(d)), e = sum(d.meals);
+  // Vortag für „wie gestern“
+  const prev = shiftDay(cur, -1);
+  useEffect(() => { load('day-' + prev); }, [prev]);
+  const y = ready('day-' + prev) ? day(prev) : null;
+  const copyFrom = (slot?: string) => {
+    if (!y) return;
+    y.meals.filter((m) => !slot || m.slot === slot).forEach((m) => d.meals.push({ ...m, id: uid() }));
+    saveDay(cur);
+  };
   const items = foods().items;
 
   /** Trägt die Auswahl ein. Gibt einen Fehlertext zurück, wenn etwas fehlt. */
@@ -86,6 +95,11 @@ export function Food({ cur, openSlot, clearOpenSlot }: { cur: string; openSlot?:
           <Card>
             <Row between><Txt><Txt bold>{r0(e.k)}</Txt> von {r0(tg.kcal)} kcal</Txt><Txt small muted>{macroLine(e)}</Txt></Row>
             <Bar value={e.k} max={tg.kcal} color={e.k > tg.kcal ? t.warn : t.accent} />
+            {!d.meals.length && y && y.meals.length > 0 && (
+              <Pressable accessibilityRole="button" onPress={() => copyFrom()} hitSlop={6}>
+                <Txt small color={t.accent}>Ganzen Tag wie gestern übernehmen ({r0(sum(y.meals).k)} kcal)</Txt>
+              </Pressable>
+            )}
           </Card>
           {SLOTS.map(([id, name]) => {
             const l = d.meals.filter((m) => m.slot === id);
@@ -96,6 +110,11 @@ export function Food({ cur, openSlot, clearOpenSlot }: { cur: string; openSlot?:
                 <Row>
                   <Btn small kind="pri" title="Hinzufügen" onPress={() => openAdd({ slot: id })} />
                   {l.length > 1 && <Btn small title="Als Mahlzeit speichern" onPress={() => setMode({ t: 'slotSave', slot: id })} />}
+                  {!l.length && d.meals.length > 0 && y && y.meals.some((m) => m.slot === id) && (
+                    <Pressable accessibilityRole="button" onPress={() => copyFrom(id)} hitSlop={6} style={{ flex: 1, alignItems: 'flex-end' }}>
+                      <Txt small color={t.accent}>Wie gestern · {r0(sum(y.meals.filter((m) => m.slot === id)).k)} kcal</Txt>
+                    </Pressable>
+                  )}
                 </Row>
               </Card>
             );
