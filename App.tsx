@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, ScrollView, Text, View } from 'react-native';
 import { autoBackup, backupInfo, backupNow, backupSupported } from './src/backup';
+import { refreshExpenditure } from './src/expenditure';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -47,7 +48,7 @@ function Main() {
   const [tab, setTab] = useState<TabId>('heute');
   const [cur, setCur] = useState(iso(new Date()));
   const [openSlot, setOpenSlot] = useState<string | undefined>();
-  useEffect(() => { BASE.forEach((k) => { load(k); }); }, []);
+  useEffect(() => { Promise.all(BASE.map((k) => load(k))).then(() => refreshExpenditure()).catch(() => {}); }, []);
   // Automatische Sicherung: beim Start einmal am Tag, und jedes Mal, wenn die App in den Hintergrund geht
   useEffect(() => {
     if (!backupSupported) return;

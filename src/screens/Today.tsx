@@ -19,7 +19,9 @@ export function Today({ cur, go }: { cur: string; go: (tab: TabId, slot?: string
   let vol = 0, nsets = 0;
   d.workout.forEach((x) => x.sets.forEach((s) => { if (s.r) { nsets++; vol += s.w * s.r; } }));
   const open = lists().shop.filter((i) => !i.done).length;
-  const eq: [string, number][] = [['Grundziel', tg.goalBase], ['+ Schritte', tg.sk], ...(tg.tk > 0 || d.done ? [['+ Training', tg.tk] as [string, number]] : []), ['Tagesziel', tg.kcal], ['− Gegessen', e.k]];
+  const eq: [string, number][] = tg.measured
+    ? [['Verbrauch (gemessen)', p.tdee || 0], [tg.adj >= 0 ? '+ Überschuss' : '− Defizit', Math.abs(tg.adj)], ['Tagesziel', tg.kcal], ['− Gegessen', e.k]]
+    : [['Grundziel', tg.goalBase], ['+ Schritte', tg.sk], ...(tg.tk > 0 || d.done ? [['+ Training', tg.tk] as [string, number]] : []), ['Tagesziel', tg.kcal], ['− Gegessen', e.k]];
   const macros: [string, number, number, string][] = [['Eiweiß', e.p, tg.p, t.prot], ['Kohlenhydrate', e.c, tg.c, t.carb], ['Fett', e.f, tg.f, t.fat]];
 
   return (

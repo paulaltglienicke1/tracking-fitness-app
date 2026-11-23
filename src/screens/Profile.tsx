@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Share, View } from 'react-native';
 import { num, r0, shortDate, stepKcal, targets } from '../calc';
+import { Expenditure, NEED_DAYS, NEED_WEIGHS, WINDOW, refreshExpenditure } from '../expenditure';
 import { backupInfo, backupNow, backupSupported, chooseBackupFolder, restoreLatest } from '../backup';
 import { exportAll, importAll, profile, save } from '../store';
 import { useT } from '../theme';
@@ -27,8 +28,11 @@ function ProfileData() {
   const setNum = (k: 'age' | 'weight' | 'height') => (v: string) => { const n = num(v); if (n > 0) { p[k] = n; p.set = true; save('profile'); } };
   const set = <K extends keyof P>(k: K, v: P[K]) => { p[k] = v; p.set = true; save('profile'); };
   const str = (x: number) => String(x).replace('.', ',');
-  const rows: [string, string][] = [
+  const rows: [string, string][] = [...(tg.measured ? [
+    ['Verbrauch (gemessen)', r0(p.tdee || 0) + ' kcal'],
+  ] as [string, string][] : [
     ['Grundumsatz (Ruhe)', r0(tg.bmr) + ' kcal'], ['Tagesverbrauch ohne Schritte', r0(tg.base) + ' kcal'],
+  ] as [string, string][]),
     [(p.goal === 'lose' ? 'Defizit' : p.goal === 'gain' ? 'Überschuss' : 'Anpassung') + ' pro Tag', (tg.adj > 0 ? '+' : '') + r0(tg.adj) + ' kcal'],
   ];
   return (
@@ -46,13 +50,15 @@ function ProfileData() {
         <Choice label="Eiweiß pro kg Körpergewicht" value={p.protKg || 2} onChange={(v) => set('protKg', v)} options={[[1.6, '1,6 g'], [1.8, '1,8 g'], [2, '2 g'], [2.2, '2,2 g']]} />
         {p.goal !== 'hold' && <Choice label="Tempo pro Woche" value={p.rate} onChange={(v) => set('rate', v)} options={[[0.25, '0,25 kg'], [0.5, '0,5 kg'], [0.75, '0,75 kg']]} />}
       </Card>
+      <RealBurn />
       <Card>
         <H2>Dein Kalorienziel</H2>
         <View style={{ gap: 6 }}>
           {rows.map(([l, v]) => <Row key={l} between><Txt style={{ flex: 1 }}>{l}</Txt><Txt bold>{v}</Txt></Row>)}
           <Row between><Txt bold style={{ flex: 1 }}>Dein Grundziel</Txt><Txt bold>{r0(tg.goalBase)} kcal</Txt></Row>
         </View>
-        <Txt small muted>Dazu kommen jeden Tag die Kalorien aus deinen Schritten. 10.000 Schritte sind bei dir etwa {r0(stepKcal(p, 10000))} kcal. Eiweiß {r0(tg.p)} g, Kohlenhydrate {r0(tg.c)} g, Fett {r0(tg.f)} g als Grundziel.</Txt>
+        {!tg.measured && <Txt small muted>Dazu kommen jeden Tag die Kalorien aus deinen Schritten. 10.000 Schritte sind bei dir etwa {r0(stepKcal(p, 10000))} kcal. Eiweiß {r0(tg.p)} g, Kohlenhydrate {r0(tg.c)} g, Fett {r0(tg.f)} g als Grundziel.</Txt>}
+        {tg.measured && <Txt small muted>Dein Tagesziel ist fest: gemessener Verbrauch plus Anpassung. Schritte und Training stecken schon im Messwert. Eiweiß {r0(tg.p)} g, Kohlenhydrate {r0(tg.c)} g, Fett {r0(tg.f)} g.</Txt>}
         {tg.floor && <Txt small color={t.warn}>Rechnerisch läge das Ziel unter 1.200 kcal. Die App bleibt bei 1.200 kcal. Wähle ein langsameres Tempo.</Txt>}
         <Txt small muted>Berechnet mit der Mifflin-St-Jeor-Formel. Das sind Schätzwerte und kein medizinischer Rat.</Txt>
         <Txt small muted>Nährwerte: Schweizer Nährwertdatenbank des BLV (naehrwertdaten.ch) und Open Food Facts (ODbL).</Txt>
@@ -104,5 +110,33 @@ function AutoBackup() {
       {info.dir && <Btn small kind="ghost" title="Neueste Sicherung einspielen" onPress={() => run(async () => { const r = await restoreLatest(); return r.n + ' Einträge aus ' + r.file + ' eingespielt.'; })} />}
       {msg ? <Txt small color={msg.startsWith('Das hat') ? t.warn : t.good}>{msg}</Txt> : null}
     </View>
+  );
+}
+
+/** Echter Verbrauch aus Gewicht und Essen, mit Schalter fürs Tagesziel. */
+function RealBurn() {
+  const t = useT();
+  const p = profile();
+  const [r, setR] = useState<Expenditure | null>(null);
+  useEffect(() => { refreshExpenditure().then(setR).catch(() => {}); }, []);
+  const sign = (x: number) => (x > 0 ? '+' : x < 0 ? '−' : '±') + String(Math.round(Math.abs(x) * 100) / 100).replace('.', ',');
+  return (
+    <Card>
+      <H2>Dein echter Verbrauch</H2>
+      {!r ? <Txt muted>Wird berechnet …</Txt> : r.ok ? (
+        <>
+          <Row between><Txt style={{ flex: 1 }}>Gemessen aus Gewicht und Essen</Txt><Txt bold color={t.accent}>{r0(r.tdee!)} kcal</Txt></Row>
+          <Row between><Txt small muted style={{ flex: 1 }}>Zum Vergleich: Formel mit Schritten und Training</Txt><Txt small muted>{r0(r.formula!)} kcal</Txt></Row>
+          <Txt small muted>Letzte {WINDOW} Tage: Schnitt {r0(r.intake!)} kcal gegessen an {r.days} Tagen, Gewichtstrend {sign(r.trendKgWeek!)} kg pro Woche aus {r.weighs} Messungen.</Txt>
+          <Choice label="Tagesziel rechnen mit" value={p.adaptive ? 1 : 0} onChange={(v) => { p.adaptive = v === 1; save('profile'); setR({ ...r }); }}
+            options={[[1, 'Gemessenem Verbrauch'], [0, 'Formel']]} />
+        </>
+      ) : (
+        <>
+          <Txt>Noch zu wenig Daten. Die App braucht in den letzten {WINDOW} Tagen mindestens {NEED_DAYS} vollständig eingetragene Tage und {NEED_WEIGHS} Messungen über mindestens 10 Tage.</Txt>
+          <Txt small muted>Stand: {r.days} von {NEED_DAYS} Tagen, {r.weighs} von {NEED_WEIGHS} Messungen. Am besten jeden Morgen wiegen und alles eintragen, dann steht hier nach etwa zwei Wochen dein echter Verbrauch.</Txt>
+        </>
+      )}
+    </Card>
   );
 }

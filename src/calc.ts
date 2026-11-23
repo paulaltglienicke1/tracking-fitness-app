@@ -32,13 +32,15 @@ export const dayBurn = (d: Day) => (d.done ? d.wkcal || 0 : 0) + actsKcal(d);
 export function targets(p: Profile, steps: number, burn = 0) {
   const base = Math.max(0, bmr(p)) * p.activity;
   const adj = p.goal === 'lose' ? (-p.rate * 7700) / 7 : p.goal === 'gain' ? (p.rate * 7700) / 7 : 0;
-  const goalBase = Math.max(1200, base + adj);
-  const sk = stepKcal(p, steps);
-  const kcal = goalBase + sk + burn;
+  // Mit gemessenem Verbrauch: festes Tagesziel, Schritte und Training stecken dann schon im Messwert
+  const measured = !!(p.adaptive && p.tdee);
+  const goalBase = Math.max(1200, (measured ? p.tdee! : base) + adj);
+  const sk = measured ? 0 : stepKcal(p, steps);
+  const kcal = goalBase + sk + (measured ? 0 : burn);
   const prot = p.weight * (p.protKg || 2); // Eiweiß pro kg Körpergewicht, einstellbar, Standard 2 g
   const fat = (kcal * 0.27) / 9;
   const carb = Math.max(0, (kcal - prot * 4 - fat * 9) / 4);
-  return { bmr: bmr(p), base, adj, goalBase, floor: base + adj < 1200, sk, tk: burn, kcal, p: prot, c: carb, f: fat };
+  return { bmr: bmr(p), base, adj, goalBase, measured, floor: (measured ? p.tdee! : base) + adj < 1200, sk, tk: measured ? 0 : burn, kcal, p: prot, c: carb, f: fat };
 }
 type Amt = Macro & { unit: 'g' | 'portion'; amount: number; ml?: boolean; disp?: string };
 export const fac = (e: Amt) => (e.unit === 'g' ? e.amount / 100 : e.amount);
