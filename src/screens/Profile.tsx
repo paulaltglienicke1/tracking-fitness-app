@@ -1,0 +1,79 @@
+import React, { useState } from 'react';
+import { Share, View } from 'react-native';
+import { num, r0, stepKcal, targets } from '../calc';
+import { exportAll, importAll, profile, save } from '../store';
+import { useT } from '../theme';
+import { Profile as P } from '../types';
+import { Btn, Card, Choice, ErrText, Field, H2, Row, Seg, Sheet, Txt } from '../ui';
+import { Progress } from './Progress';
+
+export function Profile() {
+  const [view, setView] = useState<'progress' | 'data'>(profile().set ? 'progress' : 'data');
+  return (
+    <>
+      <Seg value={view} onChange={setView} options={[['progress', 'Fortschritt'], ['data', 'Meine Daten']]} />
+      {view === 'progress' ? <Progress /> : <ProfileData />}
+    </>
+  );
+}
+
+function ProfileData() {
+  const t = useT();
+  const p = profile();
+  const tg = targets(p, 0);
+  const [imp, setImp] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
+  const setNum = (k: 'age' | 'weight' | 'height') => (v: string) => { const n = num(v); if (n > 0) { p[k] = n; p.set = true; save('profile'); } };
+  const set = <K extends keyof P>(k: K, v: P[K]) => { p[k] = v; p.set = true; save('profile'); };
+  const str = (x: number) => String(x).replace('.', ',');
+  const rows: [string, string][] = [
+    ['Grundumsatz (Ruhe)', r0(tg.bmr) + ' kcal'], ['Tagesverbrauch ohne Schritte', r0(tg.base) + ' kcal'],
+    [(p.goal === 'lose' ? 'Defizit' : p.goal === 'gain' ? 'Überschuss' : 'Anpassung') + ' pro Tag', (tg.adj > 0 ? '+' : '') + r0(tg.adj) + ' kcal'],
+  ];
+  return (
+    <>
+      <Card>
+        <H2>Deine Daten</H2>
+        <Choice label="Geschlecht (für die Formel)" value={p.sex} onChange={(v) => set('sex', v)} options={[['m', 'Männlich'], ['w', 'Weiblich']]} />
+        <Row>
+          <Field flex label="Alter (Jahre)" keyboardType="number-pad" defaultValue={str(p.age)} onChangeText={setNum('age')} />
+          <Field flex label="Gewicht (kg)" keyboardType="decimal-pad" defaultValue={str(p.weight)} onChangeText={setNum('weight')} />
+          <Field flex label="Größe (cm)" keyboardType="number-pad" defaultValue={str(p.height)} onChangeText={setNum('height')} />
+        </Row>
+        <Choice label="Alltag ohne Sport und Schritte" value={p.activity} onChange={(v) => set('activity', v)} options={[[1.2, 'Sitzend, z. B. Büro'], [1.35, 'Viel auf den Beinen'], [1.5, 'Körperliche Arbeit']]} />
+        <Choice label="Ziel" value={p.goal} onChange={(v) => set('goal', v)} options={[['lose', 'Abnehmen'], ['hold', 'Halten'], ['gain', 'Zunehmen']]} />
+        {p.goal !== 'hold' && <Choice label="Tempo pro Woche" value={p.rate} onChange={(v) => set('rate', v)} options={[[0.25, '0,25 kg'], [0.5, '0,5 kg'], [0.75, '0,75 kg']]} />}
+      </Card>
+      <Card>
+        <H2>Dein Kalorienziel</H2>
+        <View style={{ gap: 6 }}>
+          {rows.map(([l, v]) => <Row key={l} between><Txt style={{ flex: 1 }}>{l}</Txt><Txt bold>{v}</Txt></Row>)}
+          <Row between><Txt bold style={{ flex: 1 }}>Dein Grundziel</Txt><Txt bold>{r0(tg.goalBase)} kcal</Txt></Row>
+        </View>
+        <Txt small muted>Dazu kommen jeden Tag die Kalorien aus deinen Schritten. 10.000 Schritte sind bei dir etwa {r0(stepKcal(p, 10000))} kcal. Eiweiß {r0(tg.p)} g, Kohlenhydrate {r0(tg.c)} g, Fett {r0(tg.f)} g als Grundziel.</Txt>
+        {tg.floor && <Txt small color={t.warn}>Rechnerisch läge das Ziel unter 1.200 kcal. Die App bleibt bei 1.200 kcal. Wähle ein langsameres Tempo.</Txt>}
+        <Txt small muted>Berechnet mit der Mifflin-St-Jeor-Formel. Das sind Schätzwerte und kein medizinischer Rat.</Txt>
+        <Txt small muted>Nährwerte: Schweizer Nährwertdatenbank des BLV (naehrwertdaten.ch) und Open Food Facts (ODbL).</Txt>
+      </Card>
+      <Card>
+        <H2>Speicher</H2>
+        <Txt>Deine Einträge liegen nur auf diesem Gerät. Mach ab und zu eine Sicherung, zum Beispiel als Nachricht an dich selbst.</Txt>
+        <Row>
+          <Btn flex title="Sicherung teilen" onPress={async () => { try { await Share.share({ message: await exportAll() }); } catch {} }} />
+          <Btn flex title="Einspielen" onPress={() => { setMsg(''); setImp(''); }} />
+        </Row>
+      </Card>
+      <Sheet visible={imp !== null} onClose={() => setImp(null)} title="Sicherung einspielen">
+        <Txt small muted>Füge den Sicherungstext ein. Vorhandene Einträge mit gleichem Datum werden ersetzt.</Txt>
+        <Field label="Sicherungstext" value={imp ?? ''} onChangeText={setImp} multiline style={{ minHeight: 140, textAlignVertical: 'top' }} autoCorrect={false} autoCapitalize="none" />
+        <ErrText text={msg} />
+        <Row>
+          <Btn flex kind="ghost" title="Abbrechen" onPress={() => setImp(null)} />
+          <Btn flex kind="pri" title="Einspielen" onPress={async () => {
+            try { const n = await importAll(imp ?? ''); if (n) setImp(null); else setMsg('Keine passenden Daten gefunden.'); } catch { setMsg('Das ist kein gültiger Sicherungstext.'); }
+          }} />
+        </Row>
+      </Sheet>
+    </>
+  );
+}
