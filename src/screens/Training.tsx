@@ -94,7 +94,7 @@ export function Training({ cur }: { cur: string }) {
           </Row>
           {d.done && (
             <View style={{ backgroundColor: t.good, borderRadius: 16, padding: 14, gap: 6 }}>
-              <Text accessibilityRole="header" style={{ color: t.surface, fontSize: 20, fontWeight: '900' }}>✓ Training abgeschlossen</Text>
+              <Text accessibilityRole="header" style={{ color: t.surface, fontSize: 20, fontWeight: '700' }}>✓ Training abgeschlossen</Text>
               <Text style={{ color: t.surface, fontSize: 16, fontWeight: '600' }}>{d.wmin || 0} Min · ≈ {r0(d.wkcal || 0)} kcal verbrannt</Text>
               <Text style={{ color: t.surface, fontSize: 14 }}>{d.workout.length} {d.workout.length === 1 ? 'Übung' : 'Übungen'} · {nsets} {nsets === 1 ? 'Satz' : 'Sätze'} · {thousands(vol)} kg bewegt</Text>
               <Row style={{ marginTop: 4 }}>
@@ -234,14 +234,17 @@ function Finish({ cur, nsets, vol, close }: { cur: string; nsets: number; vol: n
   );
 }
 
-type ActPreset = { name: string; met: number; min: number };
-/** MET-Richtwerte nach dem Compendium of Physical Activities, für ein ganzes Training inklusive Pausen. */
+type ActPreset = { name: string; min: number; levels: [string, number][] };
+/**
+ * MET-Richtwerte nach dem Compendium of Physical Activities, für ein ganzes Training inklusive Pausen.
+ * Je Aktivität drei Stufen, weil z. B. reines Techniktraining viel weniger verbraucht als Sparring.
+ */
 const ACT_PRESETS: ActPreset[] = [
-  { name: 'Kickboxen', met: 7.5, min: 90 },
-  { name: 'Laufen', met: 9, min: 30 },
-  { name: 'Radfahren', met: 6.5, min: 45 },
-  { name: 'Schwimmen', met: 7, min: 45 },
-  { name: 'Spazieren', met: 3.5, min: 60 },
+  { name: 'Kickboxen', min: 90, levels: [['Technik', 5], ['Normal', 7.5], ['Sparring', 10]] },
+  { name: 'Laufen', min: 30, levels: [['Locker', 7], ['Normal', 9], ['Schnell', 11]] },
+  { name: 'Radfahren', min: 45, levels: [['Locker', 4.5], ['Normal', 6.5], ['Zügig', 9]] },
+  { name: 'Schwimmen', min: 45, levels: [['Locker', 5.5], ['Normal', 7], ['Zügig', 9.5]] },
+  { name: 'Spazieren', min: 60, levels: [['Gemütlich', 3], ['Normal', 3.5], ['Flott', 4.5]] },
 ];
 
 function ActForm({ cur, id, close }: { cur: string; id?: string; close: () => void }) {
@@ -251,10 +254,11 @@ function ActForm({ cur, id, close }: { cur: string; id?: string; close: () => vo
   const [min, setMin] = useState(ed?.min ? String(ed.min) : '');
   const [kcal, setKcal] = useState(ed ? String(ed.kcal) : '');
   const [err, setErr] = useState('');
-  // Vorlage gewählt: Kalorien rechnen sich aus Dauer und Körpergewicht, bis man sie selbst ändert
+  // Vorlage gewählt: Kalorien rechnen sich aus Dauer, Stufe und Körpergewicht, bis man sie selbst ändert
   const [met, setMet] = useState<number | null>(null);
+  const preset = ACT_PRESETS.find((x) => x.name === name);
   const calc = (m: string, mt: number) => String(r0(trainKcal(profile(), num(m), mt)));
-  const usePreset = (x: ActPreset) => { const m = min || String(x.min); setName(x.name); setMin(m); setMet(x.met); setKcal(calc(m, x.met)); };
+  const usePreset = (x: ActPreset) => { const m = min || String(x.min); const mt = x.levels[1][1]; setName(x.name); setMin(m); setMet(mt); setKcal(calc(m, mt)); };
   return (
     <>
       {!ed && (
@@ -262,12 +266,16 @@ function ActForm({ cur, id, close }: { cur: string; id?: string; close: () => vo
           {ACT_PRESETS.map((x) => <Btn key={x.name} small kind={name === x.name ? 'pri' : undefined} title={x.name} onPress={() => usePreset(x)} />)}
         </View>
       )}
+      {preset && met != null && (
+        <Choice label="Wie hart war es?" value={met} onChange={(v) => { setMet(v); setKcal(calc(min, v)); }}
+          options={preset.levels.map(([l, v]) => [v, l] as [number, string])} />
+      )}
       <Field label="Was hast du gemacht?" value={name} onChangeText={(v) => { setName(v); setMet(null); }} placeholder="z. B. Kickboxen" autoCorrect={false} />
       <Row>
         <Field flex label="Dauer in Minuten" keyboardType="number-pad" value={min} onChangeText={(v) => { setMin(v); if (met) setKcal(calc(v, met)); }} placeholder="60" />
         <Field flex label="Verbrannte kcal (geschätzt)" keyboardType="number-pad" value={kcal} onChangeText={(v) => { setKcal(v); setMet(null); }} placeholder="500" />
       </Row>
-      <Txt small muted>Die Kalorien kommen zu deinem Tagesziel dazu. Bei den Vorlagen rechnet die App den Mehrverbrauch aus Dauer und deinem Gewicht (MET-Werte, ohne Ruheverbrauch). Du kannst den Wert jederzeit überschreiben.</Txt>
+      <Txt small muted>Die Kalorien kommen zu deinem Tagesziel dazu. Bei den Vorlagen rechnet die App den Mehrverbrauch aus Dauer, Stufe und deinem Gewicht (MET-Werte, ohne Ruheverbrauch). Du kannst die Kalorien jederzeit selbst eintragen, dann gilt dein Wert.</Txt>
       <ErrText text={err} />
       <Row>
         {ed && <Btn kind="danger" title="Löschen" onPress={() => { d.acts = (d.acts || []).filter((x) => x.id !== ed.id); saveDay(cur); close(); }} />}

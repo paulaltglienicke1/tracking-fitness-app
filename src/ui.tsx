@@ -11,11 +11,11 @@ export function Txt({ children, muted, small, bold, color, style, numberOfLines 
 }
 export function H2({ children }: Kids) {
   const t = useT();
-  return <Text accessibilityRole="header" style={{ color: t.ink, fontSize: 17, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' }}>{children}</Text>;
+  return <Text accessibilityRole="header" style={{ color: t.ink, fontSize: 18, fontWeight: '700' }}>{children}</Text>;
 }
 export function Card({ children, style }: Kids & { style?: StyleProp<ViewStyle> }) {
   const t = useT();
-  return <View style={[{ backgroundColor: t.surface, borderColor: t.line, borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 }, style]}>{children}</View>;
+  return <View style={[{ backgroundColor: t.surface, borderColor: t.line, borderWidth: 1, borderRadius: 18, padding: 16, gap: 12 }, style]}>{children}</View>;
 }
 export function Row({ children, between, style }: Kids & { between?: boolean; style?: StyleProp<ViewStyle> }) {
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, justifyContent: between ? 'space-between' : 'flex-start' }, style]}>{children}</View>;
@@ -26,7 +26,7 @@ export function Btn({ title, onPress, kind, small, flex, disabled }: { title: st
   return (
     <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
       style={({ pressed }) => ({
-        flex: flex ? 1 : undefined, minHeight: small ? 38 : 46, paddingHorizontal: small ? 12 : 16, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+        flex: flex ? 1 : undefined, minHeight: small ? 38 : 46, paddingHorizontal: small ? 12 : 16, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
         backgroundColor: pri ? t.accent : kind === 'ghost' ? 'transparent' : t.surface, borderWidth: 1, borderColor: pri ? t.accent : t.line, opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
       })}>
       <Text style={{ color: pri ? t.accentInk : kind === 'danger' ? t.warn : t.ink, fontWeight: '700', fontSize: small ? 14 : 16 }}>{title}</Text>
@@ -82,7 +82,7 @@ export function Bar({ value, max, color }: { value: number; max: number; color: 
   const t = useT();
   const w = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return (
-    <View style={{ height: 8, backgroundColor: t.sunk, borderRadius: 99, borderWidth: 1, borderColor: t.line, overflow: 'hidden' }}>
+    <View style={{ height: 8, backgroundColor: t.line, borderRadius: 99, overflow: 'hidden' }}>
       <View style={{ width: `${w}%`, height: '100%', backgroundColor: color, borderRadius: 99 }} />
     </View>
   );
@@ -117,10 +117,10 @@ export function Sheet({ visible, onClose, title, children }: Kids & { visible: b
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable accessibilityLabel="Schließen" onPress={onClose} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(5,8,14,0.5)' }} />
+        <Pressable accessibilityLabel="Schließen" onPress={onClose} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' }} />
         <View style={{ backgroundColor: t.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '88%', width: '100%', maxWidth: 560, alignSelf: 'center' }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 16 + ins.bottom, gap: 12 }}>
-            <Text accessibilityRole="header" style={{ color: t.ink, fontSize: 22, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 }}>{title}</Text>
+            <Text accessibilityRole="header" style={{ color: t.ink, fontSize: 20, fontWeight: '700' }}>{title}</Text>
             {children}
           </ScrollView>
         </View>

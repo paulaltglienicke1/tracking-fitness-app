@@ -59,10 +59,10 @@ function Main() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <StatusBar style="auto" />
+      <StatusBar style="light" />
       <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
         <View style={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text accessibilityRole="header" style={{ color: t.ink, fontSize: 26, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 0.5 }}>{tab === 'heute' ? dayLabel(cur) : TABS.find((x) => x[0] === tab)?.[1]}</Text>
+          <Text accessibilityRole="header" style={{ color: t.ink, fontSize: 24, fontWeight: '700' }}>{tab === 'heute' ? dayLabel(cur) : TABS.find((x) => x[0] === tab)?.[1]}</Text>
           {dated && cur !== today && (
             <Pressable accessibilityRole="button" accessibilityLabel="Zu heute springen" style={navBtn} onPress={() => setCur(today)}><Text style={{ color: t.ink, fontWeight: '700' }}>Zu heute</Text></Pressable>
           )}
@@ -78,7 +78,7 @@ function Main() {
                   accessibilityLabel={dayLabel(d) + (st === 'good' ? ', Ziel erreicht' : st === 'bad' ? ', Ziel verfehlt' : '')}
                   onPress={() => setCur(d)} style={{ flex: 1, alignItems: 'center', gap: 3 }}>
                   <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: bg, borderWidth: on ? 3 : 1, borderColor: on ? t.ink : st ? bg : t.line, opacity: future ? 0.55 : 1 }}>
-                    <Text style={{ color: st ? t.surface : t.ink, fontWeight: d === today || on ? '900' : '600', fontSize: 15, fontVariant: ['tabular-nums'] }}>{parseIso(d).getDate()}</Text>
+                    <Text style={{ color: st ? t.bg : t.ink, fontWeight: d === today || on ? '900' : '600', fontSize: 15, fontVariant: ['tabular-nums'] }}>{parseIso(d).getDate()}</Text>
                   </View>
                   <Text style={{ color: on ? t.ink : t.muted, fontSize: 12, fontWeight: on ? '800' : '500' }}>{WD[parseIso(d).getDay()]}{st === 'good' ? ' ✓' : st === 'bad' ? ' ✕' : ''}</Text>
                 </Pressable>

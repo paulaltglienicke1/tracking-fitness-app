@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "de.privat.fitnessapp"
@@ -31,8 +31,8 @@
       "name": "Fitness App",
       "shortName": "Fitness",
       "lang": "de",
-      "themeColor": "#e04e26",
-      "backgroundColor": "#eef1f5"
+      "themeColor": "#111113",
+      "backgroundColor": "#111113"
     },
     "plugins": [
       [
