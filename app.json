@@ -18,7 +18,11 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "de.privat.fitnessapp"
+      "package": "de.privat.fitnessapp",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -43,6 +47,12 @@
           "motionPermission": "Die App liest deine Schritte, um deinen Kalorienverbrauch zu berechnen."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "5f696074-e354-4e4f-a9da-fa0d9057f02e"
+      }
+    },
+    "owner": "paulaltglienicke"
   }
 }
