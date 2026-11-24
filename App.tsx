@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, ScrollView, Text, View } from 'react-native';
 import { autoBackup, backupInfo, backupNow, backupSupported } from './src/backup';
 import { refreshExpenditure } from './src/expenditure';
+import { syncSteps } from './src/health';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -53,7 +54,9 @@ function Main() {
   useEffect(() => {
     if (!backupSupported) return;
     autoBackup();
+    syncSteps().catch(() => {});
     const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') syncSteps().catch(() => {});
       if (st === 'background') setTimeout(() => { backupInfo().then((s) => { if (s.dir) backupNow().catch(() => {}); }); }, 400);
     });
     return () => sub.remove();

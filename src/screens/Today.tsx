@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { Pedometer } from 'expo-sensors';
 import Svg, { Circle } from 'react-native-svg';
+import { connectHealth, disconnectHealth, healthConnected, healthSupported, syncSteps } from '../health';
 import { dayBurn, dayLabel, iso, n1, num, parseIso, r0, sum, targets, thousands } from '../calc';
 import { SLOTS } from '../data';
 import { day, lists, profile, saveDay } from '../store';
@@ -145,12 +146,40 @@ function StepsSheet({ cur, onClose }: { cur: string; onClose: () => void }) {
         <Btn small title="+5.000" onPress={() => add(5000)} />
         {Platform.OS === 'ios' && cur <= iso(new Date()) && <Btn small title="Vom iPhone übernehmen" onPress={fromPhone} />}
       </Row>
-      {Platform.OS === 'android' && <Txt small muted>Auf Android kann die App Schritte noch nicht selbst auslesen. Übernimm die Zahl aus Google Fit oder deiner Uhr.</Txt>}
+      {healthSupported && <HealthBox cur={cur} onSteps={(n) => setV(String(n))} />}
       <ErrText text={msg} />
       <Row>
         <Btn flex kind="ghost" title="Abbrechen" onPress={onClose} />
         <Btn flex kind="pri" title="Speichern" onPress={() => { d.steps = Math.max(0, r0(num(v))); saveDay(cur); onClose(); }} />
       </Row>
     </Sheet>
+  );
+}
+
+/** Verbindung zu Samsung Health über Health Connect (nur Android). */
+function HealthBox({ cur, onSteps }: { cur: string; onSteps: (n: number) => void }) {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { healthConnected().then(setOn); }, []);
+  if (on === null) return null;
+  const refresh = async () => { await syncSteps(); onSteps(day(cur).steps); };
+  return on ? (
+    <View style={{ gap: 6 }}>
+      <Txt small muted>Schritte kommen automatisch aus Samsung Health (über Health Connect), beim Öffnen der App für die letzten 7 Tage.</Txt>
+      <Row>
+        <Btn small title="Jetzt abgleichen" onPress={refresh} />
+        <Btn small kind="ghost" title="Trennen" onPress={async () => { await disconnectHealth(); setOn(false); }} />
+      </Row>
+    </View>
+  ) : (
+    <View style={{ gap: 6 }}>
+      <Btn small kind="pri" title="Mit Samsung Health verbinden" onPress={async () => {
+        setMsg('');
+        try { const err = await connectHealth(); if (err) setMsg(err); else { setOn(true); onSteps(day(cur).steps); } }
+        catch { setMsg('Verbindung hat nicht geklappt. Ist Health Connect installiert?'); }
+      }} />
+      <Txt small muted>Vorher in Samsung Health unter Einstellungen bei „Health Connect“ das Teilen der Schritte erlauben.</Txt>
+      <ErrText text={msg} />
+    </View>
   );
 }
