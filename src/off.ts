@@ -25,7 +25,7 @@ function toFood(p: any): OffFood {
   let k = n['energy-kcal_100g'];
   if (k == null && n.energy_100g != null) k = n.energy_100g / 4.184;
   let name = (text(p.product_name_de) || text(p.product_name)).trim() || 'Produkt ' + (p.code || '');
-  const b = text(p.brands).split(',')[0].trim();
+  const b = text(p.brands).split(',')[0].replace(/^[a-z]{2}:/, '').trim();
   if (b && !name.toLowerCase().includes(b.toLowerCase())) name = b + ' ' + name;
   // Getränke: Open Food Facts führt die Werte dann pro 100 ml
   const ml = /\d\s*(ml|cl|l)\b/i.test(text(p.serving_size) + ' ' + text(p.quantity));
@@ -64,31 +64,38 @@ export async function offByBarcode(code: string): Promise<OffFood | null> {
   return f;
 }
 
-/* Zwei Wege zur Suche: die neue, schnelle Suchschnittstelle und die alte als Ersatz. */
-const newSearch = (q: string) => 'https://search.openfoodfacts.org/search?q=' + encodeURIComponent(q) + '&langs=de&page_size=20&fields=' + FIELDS;
-const oldSearch = (q: string) => 'https://world.openfoodfacts.org/cgi/search.pl?search_terms=' + encodeURIComponent(q) + '&search_simple=1&action=process&json=1&page_size=20&lc=de&fields=' + FIELDS;
-
-/**
- * Sucht online. Probiert zuerst die schnelle Schnittstelle, dann die alte, und wiederholt einmal mit mehr Zeit.
- * Wirft erst, wenn alle Versuche scheitern. Abbrechbar, wenn weitergetippt wird.
+/*
+ * Online-Suche in zwei Schritten (geprüft am 2026-11-30):
+ * 1. Die schnelle Suchschnittstelle findet die passenden Produkte, liefert aber keine Nährwerte.
+ * 2. Die Nährwerte holt die App dann je Produkt über die Produktschnittstelle (dieselbe wie beim Barcode).
+ * Die alte Suche (cgi/search.pl) ist für anonyme Nutzer oft überlastet (Fehler 503) und dient nur noch als Ersatz.
  */
+const newSearch = (q: string) => 'https://search.openfoodfacts.org/search?q=' + encodeURIComponent(q) + '&langs=de&page_size=12&fields=code,product_name,product_name_de';
+const oldSearch = (q: string) => 'https://world.openfoodfacts.org/cgi/search.pl?search_terms=' + encodeURIComponent(q) + '&search_simple=1&action=process&json=1&page_size=20&lc=de&fields=' + FIELDS;
+const productUrl = (code: string) => 'https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(code) + '.json?fields=' + FIELDS;
+
+async function viaNewSearch(q: string, signal?: AbortSignal): Promise<OffFood[]> {
+  const j = await getJson(newSearch(q), 7000, signal);
+  const codes: string[] = ((j && j.hits) || []).map((h: any) => String(h.code || '')).filter(Boolean);
+  const res = await Promise.allSettled(codes.map((c) => getJson(productUrl(c), 8000, signal)));
+  return res
+    .map((r) => (r.status === 'fulfilled' && r.value && r.value.status === 1 && r.value.product ? toFood(r.value.product) : null))
+    .filter((f): f is OffFood => !!f && !f.missing);
+}
+
+/** Sucht online. Erst der neue Weg, bei Fehler die alte Suche. Wirft erst, wenn beides scheitert. Abbrechbar. */
 export async function offSearch(q: string, signal?: AbortSignal): Promise<OffFood[]> {
-  const tries: [(q: string) => string, number, 'hits' | 'products'][] = [
-    [newSearch, 6000, 'hits'],
-    [oldSearch, 10000, 'products'],
-    [newSearch, 12000, 'hits'],
-  ];
-  let last: unknown;
-  for (const [url, ms, key] of tries) {
-    if (signal?.aborted) throw new Error('abgebrochen');
+  let list: OffFood[] | null = null;
+  try { list = await viaNewSearch(q, signal); } catch (e) { if (signal?.aborted) throw e; }
+  if (!list || !list.length) {
     try {
-      const j = await getJson(url(q), ms, signal);
-      const list = ((j && j[key]) || []).map(toFood).filter((f: OffFood) => !f.missing);
-      remember(list);
-      return list;
-    } catch (e) { last = e; }
+      const j = await getJson(oldSearch(q), 10000, signal);
+      const old = ((j && j.products) || []).map(toFood).filter((f: OffFood) => !f.missing);
+      if (old.length || !list) list = old;
+    } catch (e) { if (!list) throw e; }
   }
-  throw last ?? new Error('offline');
+  remember(list!);
+  return list!;
 }
 
 /* Zwischenspeicher: Online gefundene Produkte merkt sich die App, damit sie später sofort und auch offline auftauchen. */

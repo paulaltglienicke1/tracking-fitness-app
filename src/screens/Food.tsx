@@ -223,9 +223,9 @@ function AddList(props: {
   useEffect(() => { loadOffCache().then(() => setCacheReady(1)); }, []);
   // Online-Suche startet von selbst, sobald man kurz aufhört zu tippen. Weitertippen bricht die alte Suche ab.
   const ctl = useRef<AbortController | null>(null);
-  async function search() {
+  async function search(manual = false) {
     const term = q.trim();
-    if (normSearch(term).length < 3) return;
+    if (normSearch(term).length < (manual ? 2 : 3)) return;
     ctl.current?.abort();
     const c = new AbortController(); ctl.current = c;
     setState('load'); setOnline(null);
@@ -262,20 +262,20 @@ function AddList(props: {
           {onDelete && <Btn kind="danger" title="Mahlzeit löschen" onPress={onDelete} />}
         </View>
       )}
-      <Input accessibilityLabel="Lebensmittel suchen" value={q} onChangeText={(v) => { setQ(v); setOnline(null); setState(''); }} placeholder="Produkt suchen" returnKeyType="search" onSubmitEditing={() => { search(); }} autoCorrect={false} />
+      <Input accessibilityLabel="Lebensmittel suchen" value={q} onChangeText={(v) => { setQ(v); setOnline(null); setState(''); }} placeholder="Produkt suchen" returnKeyType="search" onSubmitEditing={() => { search(true); }} autoCorrect={false} />
       <Row>
         <Btn flex title="Barcode scannen" onPress={() => go({ t: 'scan', to })} />
-        {state === 'err' && <Btn flex title="Nochmal online suchen" onPress={search} />}
+        <Btn flex title={state === 'err' ? 'Nochmal online suchen' : 'Online suchen'} disabled={normSearch(q.trim()).length < 2 || state === 'load'} onPress={() => { search(true); }} />
       </Row>
       <Btn title="Neu eingeben (Werte von der Packung)" onPress={() => go({ t: 'form', to })} />
       {mine.length > 0 && <View><Txt small muted bold>Meine Mahlzeiten</Txt>{mine.map((f, i) => <FoodRow key={f.id} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>}
       {often.length > 0 && <View><Txt small muted bold>Oft gegessen</Txt>{often.map((f, i) => <FoodRow key={'o' + f.name + i} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>}
       {common.length > 0 && <View><Txt small muted bold>Gängige Lebensmittel und Gerichte (Richtwerte)</Txt>{(ql ? common : common.slice(0, 12)).map((f, i) => <FoodRow key={'c' + f.name} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>}
       {cached.length > 0 && <View><Txt small muted bold>Schon mal gefunden (Open Food Facts)</Txt>{cached.map((f, i) => <FoodRow key={(f.code || f.name) + i} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>}
-      {state === 'load' && <Txt small muted>Suche auch online bei Open Food Facts …</Txt>}
+      {state === 'load' && <Txt small muted>Suche online bei Open Food Facts (Produkte aus dem Supermarkt) …</Txt>}
       {state === 'err' && <Txt small color={t.warn}>Online-Suche gerade nicht erreichbar. Die Treffer auf dem Handy siehst du trotzdem.</Txt>}
       {online && online.length > 0 && (
-        <View><Txt small muted bold>Online: Open Food Facts (ODbL)</Txt>{online.slice(0, 8).map((f, i) => <FoodRow key={(f.code || f.name) + i} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>
+        <View><Txt small muted bold>Online gefunden · Open Food Facts</Txt>{online.slice(0, 12).map((f, i) => <FoodRow key={(f.code || f.name) + i} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>
       )}
       {online && !online.length && !cached.length && <Txt small muted>Online kein weiteres Produkt mit Nährwerten gefunden. Versuch Marke und Produktname oder scanne den Barcode.</Txt>}
       {db.length > 0 && (
