@@ -1,0 +1,44 @@
+# Veröffentlicht die Web-Version (für iPhone: in Safari öffnen, Teilen > Zum Home-Bildschirm)
+# auf GitHub Pages: https://paulaltglienicke1.github.io/tracking-fitness-app/
+# Läuft bei jeder Änderung auf main oder per "Run workflow".
+name: Web-Version veröffentlichen
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx expo export --platform web --output-dir dist
+      - run: node scripts/postweb.mjs dist web
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

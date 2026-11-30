@@ -20,7 +20,7 @@ const head = `
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fitness">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">`;
+<meta name="apple-mobile-web-app-status-bar-style" content="black">`;
 h = h.replace(/<html lang="[^"]*"/, '<html lang="de"')
   .replace(/<link rel="icon" href="[^"]*"\s*\/>/, '<link rel="icon" href="favicon.ico"/>')
   .replace(/<script src="[^"]*" defer><\/script>/, `<script src="${name}?v=${ver}" defer></script>`)
