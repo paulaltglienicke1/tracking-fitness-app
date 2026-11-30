@@ -57,3 +57,39 @@ const EX: [string, string][] = [
 ];
 export const EXS: Exercise[] = EX.map((a) => ({ name: a[0], group: a[1] }));
 export const GROUPS = ['Brust', 'Rücken', 'Beine', 'Schultern', 'Arme', 'Core', 'Sonstiges'];
+
+/*
+ * Gerichte vom Imbiss, Lieferdienst und Bäcker: grobe Richtwerte pro 100 g, ermittelt aus üblichen Nährwertangaben.
+ * Echte Portionen schwanken stark (Fleischmenge, Soße, Brot). Für genaue Werte lieber selbst wiegen oder Packung scannen.
+ */
+export const DISHES: FoodBase[] = [
+  f('Döner Kebab im Brot', 215, 11, 22, 9, [['Döner', 400]]),
+  f('Dürüm Döner', 210, 10, 22, 9, [['Dürüm', 400]]),
+  f('Dönerteller mit Pommes und Salat', 175, 9, 14, 9.5, [['Teller', 550]]),
+  f('Dönerteller mit Reis und Salat', 160, 9, 16, 6.5, [['Teller', 550]]),
+  f('Döner Box (Fleisch, Pommes, Soße)', 230, 10, 16, 14, [['Box', 450]]),
+  f('Lahmacun mit Salat', 200, 8, 26, 7, [['Stück', 250]]),
+  f('Falafel im Brot', 230, 7, 30, 9, [['Stück', 350]]),
+  f('Gyros mit Pommes und Tzatziki', 210, 11, 15, 12, [['Teller', 500]]),
+  f('Currywurst', 255, 10, 8, 20, [['Portion', 150]]),
+  f('Currywurst mit Pommes', 230, 6, 22, 13, [['Portion', 400]]),
+  f('Pommes frites', 290, 3.4, 36, 15, [['Kleine Portion', 100], ['Portion', 150]]),
+  f('Bratwurst', 300, 13, 1, 27, [['Stück', 100]]),
+  f('Schnitzel, paniert', 240, 18, 12, 13, [['Stück', 180]]),
+  f('Pizza Margherita', 250, 10, 32, 9, [['Pizza', 350], ['Stück (1/8)', 45]]),
+  f('Pizza Salami', 275, 12, 30, 12, [['Pizza', 380], ['Stück (1/8)', 48]]),
+  f('Pizza Tonno', 245, 13, 29, 8.5, [['Pizza', 400]]),
+  f('Burger (Restaurant)', 250, 13, 20, 13, [['Burger', 300]]),
+  f('Cheeseburger (Fast Food)', 255, 13, 28, 10, [['Stück', 120]]),
+  f('Chicken Nuggets', 270, 15, 17, 16, [['6 Stück', 100], ['9 Stück', 150]]),
+  f('Sushi, Maki und Nigiri gemischt', 150, 6, 28, 1.5, [['8 Stück', 200]]),
+  f('Spaghetti Bolognese', 150, 7, 18, 5, [['Teller', 400]]),
+  f('Gebratene Nudeln mit Hähnchen (Asia)', 170, 8, 22, 5.5, [['Box', 400]]),
+  f('Gebratener Reis mit Hähnchen (Asia)', 175, 8, 24, 5, [['Box', 400]]),
+  f('Wrap mit Hähnchen', 200, 11, 20, 8, [['Stück', 250]]),
+  f('Belegtes Brötchen (Käse oder Wurst)', 260, 11, 30, 10, [['Stück', 120]]),
+  f('Brezel', 265, 7, 52, 2.5, [['Stück', 90]]),
+  f('Croissant', 400, 8, 45, 21, [['Stück', 60]]),
+  f('Nougat-Bits (Schoko-Nougat-Snack)', 540, 6, 57, 31, [['Handvoll', 25], ['Packung', 200]]),
+];
+

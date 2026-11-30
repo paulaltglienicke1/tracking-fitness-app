@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
-import { amountLabel, dayBurn, etot, macroLine, n1, num, r0, round1, shiftDay, shortDate, sum, targets, uid } from '../calc';
-import { SLOTS, slotName, STD } from '../data';
+import { amountLabel, dayBurn, etot, iso, macroLine, n1, num, r0, round1, shiftDay, shortDate, sum, targets, uid } from '../calc';
+import { DISHES, SLOTS, slotName, STD } from '../data';
 import { FOOD_DB, normSearch } from '../foodsdb';
 import { cachedOff, loadOffCache, offSearch, OffFood } from '../off';
 import { Scanner } from '../Scanner';
-import { day, foods, load, profile, ready, save, saveDay } from '../store';
+import { day, foods, load, loadMany, profile, ready, save, saveDay } from '../store';
 import { useT } from '../theme';
 import { Entry, Food as FoodT, FoodBase, Part } from '../types';
 import { Bar, Btn, Card, Choice, ErrText, Field, H2, Input, Item, Row, Seg, Sheet, Thumb, Txt } from '../ui';
@@ -179,8 +179,33 @@ function AddList(props: {
   const [state, setState] = useState<'' | 'load' | 'err'>('');
   const [err, setErr] = useState('');
   const ql = normSearch(q.trim());
-  const mine = foods().items.filter((f) => normSearch(f.name).includes(ql) && f.id !== to.editId);
-  const std = STD.filter((f) => normSearch(f.name).includes(ql));
+  const match = (n: string) => normSearch(n).includes(ql);
+  // 1. Selbst erstellte Mahlzeiten (aus mehreren Zutaten), 2. oft gegessen (letzte 30 Tage) und gespeicherte Produkte,
+  // 3. gängige Lebensmittel und Gerichte vom Imbiss, danach online und die große Datenbank
+  const saved = foods().items.filter((f) => match(f.name) && f.id !== to.editId);
+  const mine = saved.filter((f) => f.parts && f.parts.length);
+  const [hist, setHist] = useState<{ f: FoodBase; n: number }[]>([]);
+  useEffect(() => {
+    const today = iso(new Date());
+    const dates = Array.from({ length: 30 }, (_, i) => shiftDay(today, -i));
+    loadMany(dates.map((d) => 'day-' + d)).then(() => {
+      const cnt = new Map<string, { f: FoodBase; n: number }>();
+      dates.forEach((d) => day(d).meals.forEach((m) => {
+        if (m.parts && m.parts.length) return;
+        const key = normSearch(m.name);
+        const { id, slot, amount, disp, ...base } = m as any;
+        const e = cnt.get(key); if (e) e.n++; else cnt.set(key, { f: base as FoodBase, n: 1 });
+      }));
+      setHist([...cnt.values()].sort((a, b) => b.n - a.n));
+    }).catch(() => {});
+  }, []);
+  const mineNames0 = new Set(mine.map((f) => normSearch(f.name)));
+  const freqOf = (n: string) => hist.find((h) => normSearch(h.f.name) === normSearch(n))?.n || 0;
+  const products = saved.filter((f) => !(f.parts && f.parts.length));
+  const often: FoodBase[] = [...products, ...hist.map((h) => h.f).filter((f) => !products.some((x) => normSearch(x.name) === normSearch(f.name)))]
+    .filter((f) => match(f.name) && !mineNames0.has(normSearch(f.name)))
+    .sort((a, b) => freqOf(b.name) - freqOf(a.name)).slice(0, ql ? 15 : 8);
+  const common = (ql ? [...DISHES, ...STD] : [...STD, ...DISHES]).filter((f) => match(f.name));
   // Große Datenbank erst ab zwei Buchstaben durchsuchen; beste Treffer zuerst (Namensanfang, Wortanfang, rohe Grundform, kurzer Name)
   const dbAll = ql.length < 2 ? [] : FOOD_DB.filter((f) => f.search.includes(ql)).map((f) => {
     const n = normSearch(f.name);
@@ -189,7 +214,7 @@ function AddList(props: {
   }).sort((x, y) => x.key - y.key).map((x) => x.f);
   const db = dbAll.slice(0, 40);
   // Online schon gefundene Produkte (Zwischenspeicher), ohne die, die bei "Meine Mahlzeiten" schon stehen
-  const mineNames = new Set(mine.map((f) => normSearch(f.name)));
+  const mineNames = new Set([...mine, ...often].map((f) => normSearch(f.name)));
   const cached = ql.length < 2 ? [] : cachedOff((n) => normSearch(n).includes(ql)).filter((f) => !mineNames.has(normSearch(f.name))).slice(0, 15);
   const pick = (food: Pickable) => go({ t: 'pick', to, food });
   const tot = sum(basket);
@@ -244,6 +269,8 @@ function AddList(props: {
       </Row>
       <Btn title="Neu eingeben (Werte von der Packung)" onPress={() => go({ t: 'form', to })} />
       {mine.length > 0 && <View><Txt small muted bold>Meine Mahlzeiten</Txt>{mine.map((f, i) => <FoodRow key={f.id} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>}
+      {often.length > 0 && <View><Txt small muted bold>Oft gegessen</Txt>{often.map((f, i) => <FoodRow key={'o' + f.name + i} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>}
+      {common.length > 0 && <View><Txt small muted bold>Gängige Lebensmittel und Gerichte (Richtwerte)</Txt>{(ql ? common : common.slice(0, 12)).map((f, i) => <FoodRow key={'c' + f.name} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>}
       {cached.length > 0 && <View><Txt small muted bold>Schon mal gefunden (Open Food Facts)</Txt>{cached.map((f, i) => <FoodRow key={(f.code || f.name) + i} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>}
       {state === 'load' && <Txt small muted>Suche auch online bei Open Food Facts …</Txt>}
       {state === 'err' && <Txt small color={t.warn}>Online-Suche gerade nicht erreichbar. Die Treffer auf dem Handy siehst du trotzdem.</Txt>}
@@ -251,7 +278,6 @@ function AddList(props: {
         <View><Txt small muted bold>Online: Open Food Facts (ODbL)</Txt>{online.slice(0, 8).map((f, i) => <FoodRow key={(f.code || f.name) + i} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>
       )}
       {online && !online.length && !cached.length && <Txt small muted>Online kein weiteres Produkt mit Nährwerten gefunden. Versuch Marke und Produktname oder scanne den Barcode.</Txt>}
-      {std.length > 0 && <View><Txt small muted bold>Grundnahrungsmittel (Richtwerte)</Txt>{std.map((f, i) => <FoodRow key={f.name} f={f} first={i === 0} onPress={() => pick(f)} />)}</View>}
       {db.length > 0 && (
         <View>
           <Txt small muted bold>Schweizer Nährwertdatenbank · {dbAll.length} Treffer</Txt>
@@ -260,7 +286,7 @@ function AddList(props: {
         </View>
       )}
       {ql.length < 2 && <Txt small muted>Tipp einen Suchbegriff ein, zum Beispiel Kiwi oder Zwiebel. Dann werden über 1.000 weitere Lebensmittel durchsucht.</Txt>}
-      {!mine.length && !cached.length && !std.length && !db.length && ql.length >= 2 && !online && state === '' && <Txt muted>Nichts gefunden. Scanne den Barcode oder gib die Werte von der Packung selbst ein.</Txt>}
+      {!mine.length && !often.length && !cached.length && !common.length && !db.length && ql.length >= 2 && !online && state === '' && <Txt muted>Nichts gefunden. Scanne den Barcode oder gib die Werte von der Packung selbst ein.</Txt>}
       <Btn kind="ghost" title="Schließen" onPress={close} />
     </>
   );
